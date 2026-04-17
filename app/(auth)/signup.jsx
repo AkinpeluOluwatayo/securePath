@@ -1,16 +1,50 @@
-import React from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, SafeAreaView } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, SafeAreaView, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 // Import your shared CustomButton
 import CustomButton from '../../src/shared/components/button';
+// 1. Import the mutation hook
+import { useAuthMutations } from '../../src/modules/auth/services/useAuth';
 
 export default function SignUp() {
     const router = useRouter();
 
+    // 2. Local state for form inputs
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+
+    // 3. Get the register mutation from your service
+    const { register } = useAuthMutations();
+
+    const handleSignUp = () => {
+        if (!email || !password) {
+            Alert.alert('Error', 'Please fill in all fields');
+            return;
+        }
+
+        // 4. Execute the registration mutation
+        register.mutate(
+            { email, password },
+            {
+                onSuccess: () => {
+                    Alert.alert(
+                        'Success',
+                        'Account created successfully!',
+                        [{ text: 'OK', onPress: () => router.replace('/login') }]
+                    );
+                },
+                onError: (error) => {
+                    const errorMessage = error.response?.data?.message || 'Could not create account. Please try again.';
+                    Alert.alert('Registration Failed', errorMessage);
+                },
+            }
+        );
+    };
+
     return (
         <SafeAreaView style={styles.container}>
-            {/* 1. Back Button - Matching the grey circle style */}
+            {/* Back Button */}
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
                 <View style={styles.backButtonCircle}>
                     <Ionicons name="arrow-back" size={24} color="#64748b" />
@@ -18,11 +52,9 @@ export default function SignUp() {
             </TouchableOpacity>
 
             <View style={styles.content}>
-                {/* 2. Header Section */}
                 <Text style={styles.header}>Create Account</Text>
                 <Text style={styles.subHeader}>Sign up to get started</Text>
 
-                {/* 3. Form Section */}
                 <View style={styles.form}>
                     <Text style={styles.inputLabel}>Email Address</Text>
                     <View style={styles.inputContainer}>
@@ -33,6 +65,8 @@ export default function SignUp() {
                             placeholderTextColor="#94a3b8"
                             keyboardType="email-address"
                             autoCapitalize="none"
+                            value={email}
+                            onChangeText={setEmail}
                         />
                     </View>
 
@@ -44,19 +78,24 @@ export default function SignUp() {
                             style={styles.input}
                             secureTextEntry
                             placeholderTextColor="#94a3b8"
+                            value={password}
+                            onChangeText={setPassword}
                         />
                     </View>
 
-                    {/* 4. Using the Green CustomButton Component */}
+                    {/* 5. CustomButton synced with TanStack loading state */}
                     <CustomButton
-                        title="CONTINUE"
-                        onPress={() => router.replace('/home')}
-                        style={{ marginTop: 40 }}
+                        title={register.isPending ? "" : "CONTINUE"}
+                        onPress={handleSignUp}
+                        disabled={register.isPending}
+                        style={{ marginTop: 40, opacity: register.isPending ? 0.7 : 1 }}
                         color="#27AE60"
-                    />
+                    >
+                        {register.isPending && <ActivityIndicator color="#fff" />}
+                    </CustomButton>
                 </View>
 
-                {/* 5. Footer Link - Bottom Navigation */}
+                {/* Footer Link */}
                 <TouchableOpacity onPress={() => router.push('/login')} style={styles.linkContainer}>
                     <Text style={styles.linkText}>
                         Already have an account? <Text style={styles.linkBold}>LOGIN</Text>

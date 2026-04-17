@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, TextInput, TouchableOpacity, SafeAreaView, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { StyleSheet, View, Text, TextInput, TouchableOpacity, SafeAreaView, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+// 1. Import the mutation hook
+import { useAuthMutations } from '../../src/modules/auth/services/useAuth';
 
 export default function ChangePassword() {
     const router = useRouter();
+
+    // 2. Access the reset mutation
+    const { resetPassword } = useAuthMutations();
 
     // Form States
     const [currentPassword, setCurrentPassword] = useState('');
@@ -15,6 +20,7 @@ export default function ChangePassword() {
     const [showPass, setShowPass] = useState({ current: false, next: false, confirm: false });
 
     const handleUpdate = () => {
+        // Validation
         if (!currentPassword || !newPassword || !confirmPassword) {
             Alert.alert("Error", "Please fill in all fields.");
             return;
@@ -30,10 +36,21 @@ export default function ChangePassword() {
             return;
         }
 
-        // Logic for successful update
-        Alert.alert("Success", "Your password has been updated.", [
-            { text: "OK", onPress: () => router.back() }
-        ]);
+        // 3. Execute the Mutation
+        resetPassword.mutate({
+            currentPassword, // Backend logic usually requires this for security
+            newPassword
+        }, {
+            onSuccess: () => {
+                Alert.alert("Success", "Your password has been updated.", [
+                    { text: "OK", onPress: () => router.back() }
+                ]);
+            },
+            onError: (error) => {
+                const errorMessage = error.response?.data?.message || "Failed to update password. Please try again.";
+                Alert.alert("Error", errorMessage);
+            }
+        });
     };
 
     return (
@@ -46,6 +63,7 @@ export default function ChangePassword() {
                             <Ionicons name="person-outline" size={24} color="#27AE60" />
                         </View>
                         <View>
+                            {/* In a real app, these would come from your Auth Store/Zustand */}
                             <Text style={styles.bgName}>John Okafor</Text>
                             <Text style={styles.bgEmail}>john.okafor@example.com</Text>
                         </View>
@@ -60,7 +78,11 @@ export default function ChangePassword() {
                 <View style={styles.card}>
                     <View style={styles.cardHeader}>
                         <Text style={styles.title}>Change Password</Text>
-                        <TouchableOpacity style={styles.backCircle} onPress={() => router.back()}>
+                        <TouchableOpacity
+                            style={styles.backCircle}
+                            onPress={() => router.back()}
+                            disabled={resetPassword.isPending}
+                        >
                             <Ionicons name="arrow-back" size={20} color="#64748B" />
                         </TouchableOpacity>
                     </View>
@@ -76,6 +98,7 @@ export default function ChangePassword() {
                                     secureTextEntry={!showPass.current}
                                     value={currentPassword}
                                     onChangeText={setCurrentPassword}
+                                    editable={!resetPassword.isPending}
                                 />
                                 <TouchableOpacity onPress={() => setShowPass({...showPass, current: !showPass.current})}>
                                     <Ionicons name={showPass.current ? "eye-off" : "eye"} size={20} color="#94A3B8" />
@@ -93,6 +116,7 @@ export default function ChangePassword() {
                                     secureTextEntry={!showPass.next}
                                     value={newPassword}
                                     onChangeText={setNewPassword}
+                                    editable={!resetPassword.isPending}
                                 />
                                 <TouchableOpacity onPress={() => setShowPass({...showPass, next: !showPass.next})}>
                                     <Ionicons name={showPass.next ? "eye-off" : "eye"} size={20} color="#94A3B8" />
@@ -110,6 +134,7 @@ export default function ChangePassword() {
                                     secureTextEntry={!showPass.confirm}
                                     value={confirmPassword}
                                     onChangeText={setConfirmPassword}
+                                    editable={!resetPassword.isPending}
                                 />
                                 <TouchableOpacity onPress={() => setShowPass({...showPass, confirm: !showPass.confirm})}>
                                     <Ionicons name={showPass.confirm ? "eye-off" : "eye"} size={20} color="#94A3B8" />
@@ -120,8 +145,17 @@ export default function ChangePassword() {
                             )}
                         </View>
 
-                        <TouchableOpacity style={styles.updateBtn} onPress={handleUpdate}>
-                            <Text style={styles.updateText}>UPDATE PASSWORD</Text>
+                        {/* 4. Update Button with Loading State */}
+                        <TouchableOpacity
+                            style={[styles.updateBtn, resetPassword.isPending && { opacity: 0.7 }]}
+                            onPress={handleUpdate}
+                            disabled={resetPassword.isPending}
+                        >
+                            {resetPassword.isPending ? (
+                                <ActivityIndicator color="#fff" />
+                            ) : (
+                                <Text style={styles.updateText}>UPDATE PASSWORD</Text>
+                            )}
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -131,9 +165,9 @@ export default function ChangePassword() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#14532D' },
+    container: { flex: 1, backgroundColor: '#14532D' }, // Deep green for the overlay
     backgroundOverlay: { paddingBottom: 100 },
-    bgProfileInfo: { flexDirection: 'row', alignItems: 'center', padding: 25, opacity: 0.5 },
+    bgProfileInfo: { flexDirection: 'row', alignItems: 'center', padding: 25, opacity: 0.8 },
     avatarSmall: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
     bgName: { color: '#fff', fontSize: 18, fontWeight: '700' },
     bgEmail: { color: '#fff', fontSize: 12 },
@@ -147,7 +181,7 @@ const styles = StyleSheet.create({
     label: { fontSize: 13, fontWeight: '700', color: '#475569', marginBottom: 8 },
     inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', height: 60, borderRadius: 18, paddingHorizontal: 15, borderWidth: 1, borderColor: '#F1F5F9' },
     input: { flex: 1, marginLeft: 10, fontSize: 15, fontWeight: '500' },
-    updateBtn: { backgroundColor: '#2980B9', height: 60, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginTop: 20 },
+    updateBtn: { backgroundColor: '#27AE60', height: 60, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginTop: 20 },
     updateText: { color: '#fff', fontSize: 16, fontWeight: '800' },
     errorBorder: { borderColor: '#EF4444' },
     errorText: { color: '#EF4444', fontSize: 12, marginTop: 5, fontWeight: '600' }

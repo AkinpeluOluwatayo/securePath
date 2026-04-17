@@ -1,12 +1,44 @@
-import React from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, SafeAreaView } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, SafeAreaView, Alert, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-// 1. Import your new component
 import CustomButton from '../../src/shared/components/button';
+// 1. Import the mutation hook
+import { useAuthMutations } from '../../src/modules/auth/services/useAuth';
 
 export default function Login() {
     const router = useRouter();
+
+    // 2. Local state for form inputs
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+
+    // 3. Get the login mutation from your service
+    const { login } = useAuthMutations();
+
+    const handleLogin = () => {
+        if (!email || !password) {
+            Alert.alert('Error', 'Please fill in all fields');
+            return;
+        }
+
+        // 4. Execute the mutation
+        login.mutate(
+            { email, password },
+            {
+                onSuccess: (data) => {
+                    // Logic for saving token to store happens in the hook's onSuccess,
+                    // but we handle navigation here.
+                    router.replace('/(tabs)/home');
+                },
+                onError: (error) => {
+                    // Axios errors usually hide in error.response.data
+                    const errorMessage = error.response?.data?.message || 'Invalid email or password';
+                    Alert.alert('Login Failed', errorMessage);
+                },
+            }
+        );
+    };
 
     return (
         <SafeAreaView style={styles.container}>
@@ -26,6 +58,10 @@ export default function Login() {
                             placeholder="your.email@example.com"
                             style={styles.input}
                             placeholderTextColor="#94a3b8"
+                            autoCapitalize="none"
+                            keyboardType="email-address"
+                            value={email}
+                            onChangeText={setEmail}
                         />
                     </View>
 
@@ -37,6 +73,8 @@ export default function Login() {
                             style={styles.input}
                             secureTextEntry
                             placeholderTextColor="#94a3b8"
+                            value={password}
+                            onChangeText={setPassword}
                         />
                     </View>
 
@@ -44,13 +82,16 @@ export default function Login() {
                         <Text style={styles.forgotText}>Forgot Password?</Text>
                     </TouchableOpacity>
 
-                    {/* 2. Use the CustomButton here (Green as requested) */}
+                    {/* 5. Sync Button with TanStack loading state */}
                     <CustomButton
-                        title="CONTINUE"
-                        onPress={() => router.replace('/home')}
-                        style={{ marginTop: 40 }}
-                        color="#27AE60" // The Agricultural Green
-                    />
+                        title={login.isPending ? "" : "CONTINUE"}
+                        onPress={handleLogin}
+                        disabled={login.isPending}
+                        style={{ marginTop: 40, opacity: login.isPending ? 0.7 : 1 }}
+                        color="#27AE60"
+                    >
+                        {login.isPending && <ActivityIndicator color="#fff" />}
+                    </CustomButton>
                 </View>
 
                 <TouchableOpacity onPress={() => router.push('/signup')} style={styles.linkContainer}>

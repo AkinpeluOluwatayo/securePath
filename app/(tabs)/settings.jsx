@@ -1,13 +1,54 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, SafeAreaView, ScrollView } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, SafeAreaView, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+// 1. Import your hooks (Ensuring paths match your modular structure)
+import { useProfile } from '../../src/modules/profile/services/useProfile';
+import { useAuthMutations } from '../../src/modules/auth/services/useAuth';
 
 export default function Settings() {
     const router = useRouter();
 
+    // 2. Fetch the current user profile data
+    const { profile, isLoading } = useProfile();
+
+    // 3. Destructure the logout mutation from your Auth hook
+    const { logout } = useAuthMutations();
+
+    const handleLogout = () => {
+        // Confirmation alert before logging out
+        Alert.alert(
+            "Logout",
+            "Are you sure you want to log out?",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Logout",
+                    style: "destructive",
+                    onPress: () => {
+                        // 4. Trigger the logout endpoint integration
+                        logout.mutate(undefined, {
+                            onSuccess: () => {
+                                // Upon successful POST and cache clear, redirect to landing
+                                router.replace('/');
+                            },
+                            onError: (error) => {
+                                const msg = error.response?.data?.message || "Failed to logout properly.";
+                                Alert.alert("Error", msg);
+                            }
+                        });
+                    }
+                }
+            ]
+        );
+    };
+
     const SettingItem = ({ icon, label, sublabel, color, showArrow = true, onPress }) => (
-        <TouchableOpacity style={styles.itemWrapper} onPress={onPress} disabled={!onPress}>
+        <TouchableOpacity
+            style={styles.itemWrapper}
+            onPress={onPress}
+            disabled={!onPress || logout.isPending}
+        >
             <View style={[styles.iconBox, { backgroundColor: `${color}15` }]}>
                 <Ionicons name={icon} size={22} color={color} />
             </View>
@@ -19,6 +60,15 @@ export default function Settings() {
         </TouchableOpacity>
     );
 
+    // Initial fetch loading state
+    if (isLoading) {
+        return (
+            <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+                <ActivityIndicator size="large" color="#27AE60" />
+            </View>
+        );
+    }
+
     return (
         <View style={styles.container}>
             <View style={styles.header}>
@@ -26,13 +76,14 @@ export default function Settings() {
                     <TouchableOpacity style={styles.headerBack} onPress={() => router.back()}>
                         <Ionicons name="arrow-back" size={24} color="white" />
                     </TouchableOpacity>
+
                     <View style={styles.profileInfo}>
                         <View style={styles.avatar}>
                             <Ionicons name="person-outline" size={40} color="#27AE60" />
                         </View>
                         <View>
-                            <Text style={styles.userName}>John Okafor</Text>
-                            <Text style={styles.userEmail}>john.okafor@example.com</Text>
+                            <Text style={styles.userName}>{profile?.fullName || 'User'}</Text>
+                            <Text style={styles.userEmail}>{profile?.email || 'No email provided'}</Text>
                         </View>
                     </View>
                 </SafeAreaView>
@@ -49,11 +100,10 @@ export default function Settings() {
                     onPress={() => router.push('/edit-profile')}
                 />
 
-                {/* LINKED TO edit-number.jsx */}
                 <SettingItem
                     icon="call-outline"
                     label="Phone Number"
-                    sublabel="+234 801 234 5678"
+                    sublabel={profile?.phoneNumber || "Add phone number"}
                     color="#2980B9"
                     onPress={() => router.push('/edit-number')}
                 />
@@ -72,9 +122,23 @@ export default function Settings() {
                     />
                 </View>
 
-                <TouchableOpacity style={styles.logoutBtn} onPress={() => router.replace('/')}>
-                    <Ionicons name="exit-outline" size={22} color="#E74C3C" />
-                    <Text style={styles.logoutText}>LOGOUT</Text>
+                {/* 5. Integrated Logout Button with loading sync */}
+                <TouchableOpacity
+                    style={[
+                        styles.logoutBtn,
+                        logout.isPending && { opacity: 0.6 } // Dim button when processing
+                    ]}
+                    onPress={handleLogout}
+                    disabled={logout.isPending}
+                >
+                    {logout.isPending ? (
+                        <ActivityIndicator color="#E74C3C" />
+                    ) : (
+                        <>
+                            <Ionicons name="exit-outline" size={22} color="#E74C3C" />
+                            <Text style={styles.logoutText}>LOGOUT</Text>
+                        </>
+                    )}
                 </TouchableOpacity>
             </ScrollView>
         </View>

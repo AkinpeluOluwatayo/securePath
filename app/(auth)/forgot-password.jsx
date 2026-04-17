@@ -1,11 +1,17 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, TextInput, TouchableOpacity, SafeAreaView, Alert } from 'react-native';
+import { StyleSheet, View, Text, TextInput, TouchableOpacity, SafeAreaView, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+// 1. Import your shared CustomButton and the auth hook
+import CustomButton from '../../src/shared/components/button';
+import { useAuthMutations } from '../../src/modules/auth/services/useAuth';
 
 export default function ForgotPassword() {
     const router = useRouter();
     const [email, setEmail] = useState('');
+
+    // 2. Get the forgotPassword mutation from your service
+    const { forgotPassword } = useAuthMutations();
 
     const handleResetRequest = () => {
         if (!email || !email.includes('@')) {
@@ -13,12 +19,20 @@ export default function ForgotPassword() {
             return;
         }
 
-        // Logic for password reset goes here
-        Alert.alert(
-            "Check Your Inbox",
-            `We've sent a password reset link to ${email}`,
-            [{ text: "OK", onPress: () => router.replace('/login') }]
-        );
+        // 3. Execute the mutation via TanStack + Axios
+        forgotPassword.mutate(email, {
+            onSuccess: () => {
+                Alert.alert(
+                    "Check Your Inbox",
+                    `We've sent a password reset link to ${email}`,
+                    [{ text: "OK", onPress: () => router.replace('/login') }]
+                );
+            },
+            onError: (error) => {
+                const errorMessage = error.response?.data?.message || "Something went wrong. Please try again later.";
+                Alert.alert("Error", errorMessage);
+            }
+        });
     };
 
     return (
@@ -51,17 +65,21 @@ export default function ForgotPassword() {
                                 autoCapitalize="none"
                                 value={email}
                                 onChangeText={setEmail}
+                                editable={!forgotPassword.isPending} // Disable input while sending
                             />
                         </View>
                     </View>
 
-                    {/* Action Button */}
-                    <TouchableOpacity
-                        style={styles.resetBtn}
+                    {/* 4. Action Button synced with TanStack state */}
+                    <CustomButton
+                        title={forgotPassword.isPending ? "" : "SEND RESET LINK"}
                         onPress={handleResetRequest}
+                        disabled={forgotPassword.isPending}
+                        color="#27AE60"
+                        style={{ marginTop: 10, opacity: forgotPassword.isPending ? 0.7 : 1 }}
                     >
-                        <Text style={styles.resetText}>SEND RESET LINK</Text>
-                    </TouchableOpacity>
+                        {forgotPassword.isPending && <ActivityIndicator color="#fff" />}
+                    </CustomButton>
                 </View>
 
                 {/* Footer */}
@@ -110,20 +128,6 @@ const styles = StyleSheet.create({
         borderColor: '#F1F5F9'
     },
     input: { flex: 1, marginLeft: 15, fontSize: 16, color: '#1E293B', fontWeight: '500' },
-
-    resetBtn: {
-        backgroundColor: '#27AE60', // Using your signature green
-        height: 65,
-        borderRadius: 25,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginTop: 10,
-        elevation: 4,
-        shadowColor: '#27AE60',
-        shadowOpacity: 0.2,
-        shadowRadius: 10
-    },
-    resetText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1 },
 
     footer: { marginBottom: 40, alignItems: 'center' },
     footerText: { color: '#64748B', fontWeight: '600', fontSize: 14 },
